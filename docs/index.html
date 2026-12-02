@@ -1177,6 +1177,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .bandeja,.scan{border-color:transparent}
 /* 3 · Botón flotante de escanear (equipo, móvil) */
 .fab{display:none}
+.ser-on{border-color:var(--st-ok,#1f7a3d)!important;color:var(--st-ok,#1f7a3d)}
+.ser-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fb35a;margin-right:6px;box-shadow:0 0 0 3px rgba(47,179,90,.2)}
 @media(max-width:860px){
  .fab{position:fixed;right:20px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:40;width:64px;height:64px;border-radius:50%;border:0;background:#B80C09;color:#fff;display:grid;place-items:center;cursor:pointer;
   box-shadow:0 10px 28px rgba(184,12,9,.45),0 2px 6px rgba(0,0,0,.2);transition:transform .15s}
@@ -1949,7 +1951,7 @@ function mostradorView(){
   const fila=(l,extra)=>{const t=T(l.herramientaId),late=estado(l)==='atrasado';return `<div class="mo-r${late?' late':''}"><span class="mo-n"><b>${esc(t?t.nombre:'Herramienta')}</b><span class="muted">${esc(persona(l))}</span></span><span class="mo-h">${late?ico('alerta')+'Atrasada':'vence '+esc(hora(ts(l.venceEn)))}</span>${extra||''}</div>`;};
   return `<div class="mostrador">
     <div class="mo-top"><span class="label">Modo mostrador</span><button class="btn small" type="button" data-act="mostrador">Salir</button></div>
-    <form class="mo-scan" data-form="scan"><input id="scan" placeholder="Escanea aquí" autocomplete="off" aria-label="Escanear cédula, herramienta o comprobante"><button class="btn" type="button" data-act="cam-e" id="e-camb">${ico('cam')}Cámara</button><button class="btn primary" type="submit">Listo</button></form><div id="e-cam" class="cam" style="display:none"><video id="e-vid" playsinline muted></video><span class="cam-aim"></span><span class="cam-msg">Apunta a la cédula, la herramienta o el comprobante</span></div><label class="cam-foto" id="e-foto" hidden><input type="file" accept="image/*" capture="environment" hidden data-foto-scan="e">¿La cámara no lee el código? <u>Toma una foto</u></label>
+    <form class="mo-scan" data-form="scan"><input id="scan" placeholder="Escanea aquí" autocomplete="off" aria-label="Escanear cédula, herramienta o comprobante"><button class="btn" type="button" data-act="cam-e" id="e-camb">${ico('cam')}Cámara</button>${serialOk()?`<button class="btn ${ser.port?'ser-on':''}" type="button" data-act="serial" title="Lector QR conectado por USB (puerto serie)">${ser.port?'<i class="ser-dot"></i>Lector USB':'Conectar lector USB'}</button>`:''}<button class="btn primary" type="submit">Listo</button></form><div id="e-cam" class="cam" style="display:none"><video id="e-vid" playsinline muted></video><span class="cam-aim"></span><span class="cam-msg">Apunta a la cédula, la herramienta o el comprobante</span></div><label class="cam-foto" id="e-foto" hidden><input type="file" accept="image/*" capture="environment" hidden data-foto-scan="e">¿La cámara no lee el código? <u>Toma una foto</u></label>
     <p class="muted mo-ayuda">Comprobante de reserva → entrega · Herramienta prestada → devolución · Cédula o herramienta disponible → préstamo nuevo</p>
     <div class="mo-cols">
       <section class="mo-col"><h3>Para devolver <span class="mono muted">${sel.length}</span></h3>${sel.length?sel.map(l=>fila(l,`<button class="btn small" type="button" data-act="dev-qr-quitar-mo" data-id="${l.id}">Quitar</button>`)).join('')+`<button class="btn primary mo-reg" type="button" data-act="devolver-varias">Registrar devolución (${sel.length})</button>`:'<p class="empty">Escanea las herramientas que te devuelven.</p>'}</section>
@@ -1969,7 +1971,7 @@ function staffHoy(){
   const qe=norm(S.qe||'').trim(),okQ=x=>coincideLoan(x.l,qe);
   const enV=(F==='atr'?en.filter(x=>x.e==='atrasado'):en).filter(okQ),porV=por.filter(okQ);
   let h=bandejaHoy()+`<div class="kpis">${kp('k-ok','Por retirar',por.length,'Reservas pendientes','por')}${kp('k-act','En préstamo',en.length,'Herramientas fuera del taller','en')}${kp('k-late','Atrasados',atr,'Requieren seguimiento','atr')}<button type="button" class="kpi k-mnt" data-act="ir-sanc"><span class="kpi-t">Sanciones activas</span><b>${san}</b><span class="kpi-c">Estudiantes bloqueados · ver en Usuarios</span></button></div>`;
-  h+=`<form class="scan" data-form="scan"><input id="scan" class="search" placeholder="Escanea cédula, herramienta o comprobante y Enter" autocomplete="off" aria-label="Escanear cédula, herramienta o comprobante"><button class="btn" type="button" data-act="cam-e" id="e-camb">${ico('cam')}Cámara</button><button class="btn primary" type="submit">Prestar</button><button class="btn" type="button" data-act="dev-qr">Devolución con QR</button><button class="btn" type="button" data-act="mostrador">Modo mostrador</button></form><div id="e-cam" class="cam" style="display:none"><video id="e-vid" playsinline muted></video><span class="cam-aim"></span><span class="cam-msg">Apunta a la cédula, la herramienta o el comprobante</span></div><label class="cam-foto" id="e-foto" hidden><input type="file" accept="image/*" capture="environment" hidden data-foto-scan="e">¿La cámara no lee el código? <u>Toma una foto</u></label>`;
+  h+=`<form class="scan" data-form="scan"><input id="scan" class="search" placeholder="Escanea cédula, herramienta o comprobante y Enter" autocomplete="off" aria-label="Escanear cédula, herramienta o comprobante"><button class="btn" type="button" data-act="cam-e" id="e-camb">${ico('cam')}Cámara</button>${serialOk()?`<button class="btn ${ser.port?'ser-on':''}" type="button" data-act="serial" title="Lector QR conectado por USB (puerto serie)">${ser.port?'<i class="ser-dot"></i>Lector USB':'Conectar lector USB'}</button>`:''}<button class="btn primary" type="submit">Prestar</button><button class="btn" type="button" data-act="dev-qr">Devolución con QR</button><button class="btn" type="button" data-act="mostrador">Modo mostrador</button></form><div id="e-cam" class="cam" style="display:none"><video id="e-vid" playsinline muted></video><span class="cam-aim"></span><span class="cam-msg">Apunta a la cédula, la herramienta o el comprobante</span></div><label class="cam-foto" id="e-foto" hidden><input type="file" accept="image/*" capture="environment" hidden data-foto-scan="e">¿La cámara no lee el código? <u>Toma una foto</u></label>`;
   h+=`<div class="filters"><input id="qe" class="search" type="search" placeholder="Buscar estudiante por nombre o RUN, o por herramienta" value="${esc(S.qe||'')}" aria-label="Buscar préstamos por estudiante" autocomplete="off"></div>`;
   if(qe&&!enV.length&&!porV.length)h+=`<div class="note">Ningún préstamo ni reserva coincide con «${esc(S.qe)}».</div>`;
   if(F)h+=`<div class="filt-note">Mostrando: <b>${{por:'Por retirar',en:'En préstamo',atr:'Atrasados'}[F]}</b> <button type="button" class="btn small" data-act="fh" data-id="">Ver todo</button></div>`;
@@ -2164,6 +2166,39 @@ function avisarEntregas(){
   if(!nuevos.length)return;nuevos.forEach(l=>avisados.add(l.id));
   clearTimeout(avisoT);avisoT=setTimeout(()=>{try{fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{mode:'no-cors',cache:'no-store'}).catch(()=>{});}catch(e){}},1500);
 }
+/* ---------- Lector QR por USB en modo puerto serie (Web Serial, Chrome/Edge de escritorio) ----------
+   Para lectores que no escriben como teclado (ej.: ZKTeco QR500). Cada lectura se procesa igual que
+   el campo «Escanea…»: en la Estación, en el Modo mostrador, al prestar o en la devolución con QR. */
+const ser={port:null,reader:null,buf:'',t:0};
+const serialOk=()=>'serial' in navigator&&!/Android|iPhone|iPad/i.test(navigator.userAgent);
+const serBaud=()=>{try{return +localStorage.getItem('sipresta-serial-baud')||9600;}catch(e){return 9600;}};
+function serEntregar(raw){
+  const c=String(raw||'').replace(/[\x00-\x1f\x7f]/g,'').trim();if(!c)return;
+  if(document.getElementById('d-scan'))return escaneoDev(c);
+  if(document.getElementById('p-scan'))return aplicarEscaneo(c);
+  if(document.querySelector('#sheet .overlay')&&!S.fichaU)return toast('Cierra la ventana abierta para escanear.');
+  procesarScanEstacion(c);
+}
+async function serAbrir(port,silencioso){
+  try{
+    await port.open({baudRate:serBaud()});ser.port=port;try{localStorage.setItem('sipresta-serial','1');}catch(e){}
+    if(!silencioso)toast('Lector USB conectado. Ya puedes escanear.');render();
+    const dec=new TextDecoderStream();port.readable.pipeTo(dec.writable).catch(()=>{});ser.reader=dec.readable.getReader();
+    while(true){
+      const {value,done}=await ser.reader.read();if(done)break;
+      ser.buf+=value;clearTimeout(ser.t);
+      const partes=ser.buf.split(/[\r\n]+/);ser.buf=partes.pop();partes.forEach(serEntregar);
+      if(ser.buf)ser.t=setTimeout(()=>{const x=ser.buf;ser.buf='';serEntregar(x);},150);   // lectores sin Enter al final
+    }
+  }catch(e){if(!silencioso)toast(/open/i.test(String(e))?'El puerto está en uso por otro programa o pestaña.':'No se pudo leer el lector USB.');}
+  finally{try{ser.reader&&ser.reader.releaseLock();}catch(e){}try{await port.close();}catch(e){}if(ser.port===port){ser.port=null;ser.reader=null;render();}}
+}
+async function serCerrar(){const p=ser.port;ser.port=null;try{localStorage.removeItem('sipresta-serial');}catch(e){}try{await ser.reader.cancel();}catch(e){}try{await p.close();}catch(e){}render();toast('Lector USB desconectado.');}
+if(serialOk()){
+  navigator.serial.addEventListener('connect',e=>{try{if(localStorage.getItem('sipresta-serial')&&!ser.port)serAbrir(e.target,true);}catch(x){}});
+  setTimeout(async()=>{try{if(localStorage.getItem('sipresta-serial')&&!ser.port){const ps=await navigator.serial.getPorts();if(ps[0])serAbrir(ps[0],true);}}catch(e){}},1500);
+}
+
 async function procesarScanEstacion(c){
   c=String(c||'').trim();if(!c)return;
   if(S.mostrador){await scanMostrador(c);const f=document.getElementById('scan');if(f)f.focus();return;}
@@ -2996,6 +3031,19 @@ const actions={
     sheet('');toast('Plazo extendido hasta el '+fmtP(iso(nv))+'.');
   },
   'fab-scan':()=>{S.tab.staff='hoy';S.fh='';S.uLab=null;render();setTimeout(()=>{if(!(cam.s&&cam.pref==='e'))actions['cam-e']();},120);},
+  serial:()=>{
+    if(ser.port)return sheet(`<h2>Lector USB conectado</h2><p>Escanea en cualquier momento: el código se procesa en la Estación, al prestar o en la devolución con QR.</p><p class="muted">Velocidad: ${serBaud()} baudios. Se reconecta solo al abrir SIPRESTA en este computador.</p><div class="actions">${close}<button class="btn danger" type="button" data-act="serial-off">Desconectar</button></div>`);
+    sheet(`<h2>Conectar lector USB</h2><p>Para lectores que se conectan como <b>puerto serie (COM)</b>, por ejemplo ZKTeco QR500. Si tu lector escribe solo en el campo de escaneo, no necesitas esto.</p>
+      <div class="field"><label for="ser-b">Velocidad (baudios)</label><select id="ser-b">${[9600,19200,38400,57600,115200].map(b=>`<option ${b===serBaud()?'selected':''}>${b}</option>`).join('')}</select><span class="muted" style="font-size:var(--t-xs);margin-top:4px">Normalmente 9600. Si al escanear salen caracteres extraños, prueba 115200.</span></div>
+      <p class="muted" style="font-size:var(--t-xs)">Al tocar Conectar, el navegador mostrará la lista de puertos: elige el del lector (suele decir «USB Serial» o «COM»).</p>
+      <div class="actions">${close}<button class="btn primary" type="button" data-act="serial-ok">Conectar</button></div>`);
+  },
+  'serial-ok':async()=>{
+    const b=+val('ser-b')||9600;try{localStorage.setItem('sipresta-serial-baud',String(b));}catch(e){}
+    let port;try{port=await navigator.serial.requestPort();}catch(e){return toast(e&&e.name==='SecurityError'?'Aquí el navegador no permite usar el puerto USB. Abre SIPRESTA directamente (en Chrome o Edge) desde su dirección web.':'No se eligió ningún puerto.');}
+    sheet('');serAbrir(port,false);
+  },
+  'serial-off':()=>{sheet('');serCerrar();},
   'ir-fh':id=>{S.fh=id;render();setTimeout(()=>{const e=document.querySelector('.panel-list');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
   'ir-rev':()=>{S.fh='';render();setTimeout(()=>{const e=document.getElementById('sec-rev');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
   'ir-mnt':()=>{S.fi='mnt';S.tab.staff='inventario';scrollTo(0,0);render();},
