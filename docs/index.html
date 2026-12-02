@@ -1142,6 +1142,47 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .oper{font-size:var(--t-xs)}
 .foot-a{color:inherit;text-decoration:none;border-bottom:1px solid transparent;transition:border-color .15s,color .15s}
 .foot-a:hover,.foot-a:focus-visible{color:var(--ink);border-bottom-color:currentColor}
+
+/* ===== Aspecto 2026: catálogo con fotos, barra flotante, bento y botón de escanear ===== */
+/* 1 · Catálogo con fotos protagonistas */
+.tile{padding:0;overflow:hidden;position:relative;border-radius:22px;gap:0;box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px rgba(20,19,1,.07)}
+.tile-f{aspect-ratio:1/1;border-radius:0!important;background:#fff}
+.tile-f img{object-fit:contain;padding:10% 8% 4%}
+.tile-n{padding:10px 14px 0;font-size:15px;min-height:0}
+.tile-d{padding:4px 14px 14px}
+.tile-st{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);top:10px;left:10px}
+@media(max-width:860px){.tiles>.tile:first-child{grid-column:span 2}.tiles>.tile:first-child .tile-f{aspect-ratio:16/9}.tiles>.tile:first-child .tile-f img{padding:5% 20% 2%}.tiles>.tile:first-child .tile-n{font-size:18px}}
+:root[data-theme="dark"] .tile-f{background:#f4f4f2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tile-f{background:#f4f4f2}}
+/* 1 · Barra inferior flotante de vidrio (móvil) */
+@media(max-width:860px){
+ :root:not([data-pal="ios"]) .nav{left:14px!important;right:14px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;border-radius:30px;padding:6px!important;
+   background:color-mix(in srgb,#1b1a10 72%,transparent)!important;-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);
+   border:1px solid rgba(255,255,255,.16)!important;box-shadow:0 12px 36px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+ :root:not([data-pal="ios"]) .nav-i{border-radius:24px}
+ :root:not([data-pal="ios"]) .nav-i[aria-selected="true"]{background:rgba(255,255,255,.16)}
+ :root:not([data-pal="ios"]) .nav-ind{display:none}
+ .main{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}
+}
+.nav-i[aria-selected="true"] svg{fill:currentColor;fill-opacity:.22;stroke-width:2.1;opacity:1}
+/* 3 y 4 · Indicadores tipo bento */
+.kpis{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(92px,auto);grid-auto-flow:dense}
+.kpi{border:0;border-radius:22px}
+.kpi.k-late{grid-column:span 2;grid-row:span 2;order:-1;justify-content:center}
+.kpi.k-late b{font-size:84px;line-height:1}
+.kpi.k-ok,.kpi.k-act{grid-column:span 1}
+.kpi.k-mnt{grid-column:span 2}
+@media(max-width:860px){.kpis{grid-template-columns:1fr 1fr}.kpi.k-late{grid-column:span 2;grid-row:span 1}.kpi.k-late b{font-size:64px}.kpi.k-mnt{grid-column:span 2}}
+.bandeja,.panel-list,.scan{border-radius:22px;box-shadow:0 1px 0 rgba(0,0,0,.03),0 6px 20px rgba(20,19,1,.05)}
+.bandeja,.scan{border-color:transparent}
+/* 3 · Botón flotante de escanear (equipo, móvil) */
+.fab{display:none}
+@media(max-width:860px){
+ .fab{position:fixed;right:20px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:40;width:64px;height:64px;border-radius:50%;border:0;background:#B80C09;color:#fff;display:grid;place-items:center;cursor:pointer;
+  box-shadow:0 10px 28px rgba(184,12,9,.45),0 2px 6px rgba(0,0,0,.2);transition:transform .15s}
+ .fab:active{transform:scale(.94)}
+ .fab svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+}
 @media(max-width:860px){.side-btn.salir{display:none}}
 .who .av{cursor:pointer}
 .lg-box{max-width:440px}.lg-form{display:flex;flex-direction:column;gap:12px;margin-top:16px}.lg-form .field{display:flex;flex-direction:column;gap:4px}.lg-form input{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink)}.lg-links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.lg-link{border:0;background:none;padding:4px 0;color:var(--ink);text-decoration:underline;font:inherit;font-size:var(--t-s);cursor:pointer}.lg-o{display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:var(--muted);font-size:var(--t-s)}.lg-o::before,.lg-o::after{content:"";flex:1;border-top:1px solid var(--line)}.lg-g{width:100%}
@@ -2693,7 +2734,7 @@ function shell(){
     ${ok?'<button class="side-btn salir" type="button" data-logout>Cerrar sesión</button>':''}${ok?`<div class="who"><span class="av">${esc(ini)}</span><span>${esc(S.name||'')}${S.name?'<br>':''}<span class="side-mut">${enc?esc(ROL_N[rolVisor()]):'Vista de usuario'}</span></span></div>`:''}</div></aside>
     <div class="main"><div class="topbar"><span class="crumb">TdHM<i>/</i><b>${esc(m.sec)}</b></span><span class="top-r"><span class="top-fecha">${esc(hoy)}</span><span id="est-taller" class="est">${estadoHTML()}</span></span></div>
     <div class="pagehead"><div><h1>${esc(m.title)}</h1><p>${esc(m.sub)}</p></div>${m.act?`<div class="pg-acts">${m.act}</div>`:''}</div>
-    ${ok?avisoCierre():''}${body}${footer()}</div></div>`;
+    ${ok?avisoCierre():''}${body}${footer()}</div>${enc&&!S.mostrador?`<button class="fab" type="button" data-act="fab-scan" aria-label="Escanear cédula, herramienta o comprobante">${ico('cam')}</button>`:''}</div>`;
 }
 
 /* ---------- render ---------- */
@@ -2954,6 +2995,7 @@ const actions={
     await S.db.doc('prestamos/'+id).update({venceEn:iso(nv),prorroga:iso(Date.now()),venceOriginal:l.venceEn,aviso60:null,aviso30:null,aviso15:null});
     sheet('');toast('Plazo extendido hasta el '+fmtP(iso(nv))+'.');
   },
+  'fab-scan':()=>{S.tab.staff='hoy';S.fh='';S.uLab=null;render();setTimeout(()=>{if(!(cam.s&&cam.pref==='e'))actions['cam-e']();},120);},
   'ir-fh':id=>{S.fh=id;render();setTimeout(()=>{const e=document.querySelector('.panel-list');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
   'ir-rev':()=>{S.fh='';render();setTimeout(()=>{const e=document.getElementById('sec-rev');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
   'ir-mnt':()=>{S.fi='mnt';S.tab.staff='inventario';scrollTo(0,0);render();},
