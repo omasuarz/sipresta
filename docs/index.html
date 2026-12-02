@@ -1177,6 +1177,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .bandeja,.scan{border-color:transparent}
 /* 3 · Botón flotante de escanear (equipo, móvil) */
 .fab{display:none}
+.ser-log{white-space:pre-wrap;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;max-height:160px;overflow:auto;font-size:13px;margin:8px 0 0}
 .ser-on{border-color:var(--st-ok,#1f7a3d)!important;color:var(--st-ok,#1f7a3d)}
 .ser-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fb35a;margin-right:6px;box-shadow:0 0 0 3px rgba(47,179,90,.2)}
 @media(max-width:860px){
@@ -2169,7 +2170,7 @@ function avisarEntregas(){
 /* ---------- Lector QR por USB en modo puerto serie (Web Serial, Chrome/Edge de escritorio) ----------
    Para lectores que no escriben como teclado (ej.: ZKTeco QR500). Cada lectura se procesa igual que
    el campo «Escanea…»: en la Estación, en el Modo mostrador, al prestar o en la devolución con QR. */
-const ser={port:null,reader:null,buf:'',t:0};
+const ser={port:null,reader:null,buf:'',t:0,test:false,log:[]};
 const serialOk=()=>'serial' in navigator&&!/Android|iPhone|iPad/i.test(navigator.userAgent);
 const serBaud=()=>{try{return +localStorage.getItem('sipresta-serial-baud')||9600;}catch(e){return 9600;}};
 function serEntregar(raw){
@@ -2183,15 +2184,24 @@ async function serAbrir(port,silencioso){
   try{
     await port.open({baudRate:serBaud()});ser.port=port;try{localStorage.setItem('sipresta-serial','1');}catch(e){}
     if(!silencioso)toast('Lector USB conectado. Ya puedes escanear.');render();
-    const dec=new TextDecoderStream();port.readable.pipeTo(dec.writable).catch(()=>{});ser.reader=dec.readable.getReader();
+    ser.reader=port.readable.getReader();const td=new TextDecoder();
     while(true){
-      const {value,done}=await ser.reader.read();if(done)break;
+      const {value:bytes,done}=await ser.reader.read();if(done)break;
+      if(ser.test){serPrueba(bytes);continue;}
+      const value=td.decode(bytes,{stream:true});
       ser.buf+=value;clearTimeout(ser.t);
       const partes=ser.buf.split(/[\r\n]+/);ser.buf=partes.pop();partes.forEach(serEntregar);
       if(ser.buf)ser.t=setTimeout(()=>{const x=ser.buf;ser.buf='';serEntregar(x);},150);   // lectores sin Enter al final
     }
   }catch(e){if(!silencioso)toast(/open/i.test(String(e))?'El puerto está en uso por otro programa o pestaña.':'No se pudo leer el lector USB.');}
   finally{try{ser.reader&&ser.reader.releaseLock();}catch(e){}try{await port.close();}catch(e){}if(ser.port===port){ser.port=null;ser.reader=null;render();}}
+}
+/* Modo prueba: muestra lo que envía el lector, en texto y en hexadecimal, sin procesarlo. */
+function serPrueba(bytes){
+  ser.log.push(...bytes);if(ser.log.length>400)ser.log=ser.log.slice(-400);
+  const t=document.getElementById('ser-txt'),h=document.getElementById('ser-hex');if(!t)return;
+  t.textContent=ser.log.map(b=>b===13?'⏎':b===10?'↵\n':b<32||b>126?'·':String.fromCharCode(b)).join('');
+  h.textContent=ser.log.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 }
 async function serCerrar(){const p=ser.port;ser.port=null;try{localStorage.removeItem('sipresta-serial');}catch(e){}try{await ser.reader.cancel();}catch(e){}try{await p.close();}catch(e){}render();toast('Lector USB desconectado.');}
 if(serialOk()){
@@ -2868,7 +2878,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitHero);
   addEventListener('touchend',()=>{if(!pn)return;const p=pn;pn=null;p.style.transition='transform .2s ease';if(dy>110){p.style.transform='translateY(100%)';setTimeout(()=>sheet(''),180);}else p.style.transform='';},{passive:true});
 })();
 function sheet(html,cls){
-  if(!html){camStop();S.fichaU=null;}
+  if(!html){camStop();S.fichaU=null;if(typeof ser!=='undefined')ser.test=false;}
   $('#sheet').innerHTML=html?`<div class="overlay"><div class="panel ${cls||''}" role="dialog" aria-modal="true">${html}</div></div>`:'';
   if(html){const f=$('#sheet input:not([type=radio]):not([type=checkbox]):not([type=file]),#sheet select,#sheet textarea');if(f)f.focus();}
 }
@@ -3032,7 +3042,10 @@ const actions={
   },
   'fab-scan':()=>{S.tab.staff='hoy';S.fh='';S.uLab=null;render();setTimeout(()=>{if(!(cam.s&&cam.pref==='e'))actions['cam-e']();},120);},
   serial:()=>{
-    if(ser.port)return sheet(`<h2>Lector USB conectado</h2><p>Escanea en cualquier momento: el código se procesa en la Estación, al prestar o en la devolución con QR.</p><p class="muted">Velocidad: ${serBaud()} baudios. Se reconecta solo al abrir SIPRESTA en este computador.</p><div class="actions">${close}<button class="btn danger" type="button" data-act="serial-off">Desconectar</button></div>`);
+    if(ser.port){ser.test=true;ser.log=[];return sheet(`<h2>Lector USB conectado</h2><p class="muted">Velocidad: ${serBaud()} baudios. Se reconecta solo al abrir SIPRESTA en este computador.</p>
+      <h3 class="label" style="margin-top:12px">Prueba de lectura</h3><p class="muted" style="font-size:var(--t-xs)">Mientras esta ventana está abierta, las lecturas <b>no se procesan</b>: solo se muestran. Escanea un QR de SIPRESTA y compara con lo que debería decir.</p>
+      <pre id="ser-txt" class="ser-log">Esperando lectura…</pre><pre id="ser-hex" class="ser-log mono" style="font-size:11px"></pre>
+      <div class="actions"><button class="btn danger" type="button" data-act="serial-off">Desconectar</button><button class="btn" type="button" data-act="serial-baud">Cambiar velocidad</button><button class="btn primary" type="button" data-act="serial-fin">Listo</button></div>`);}
     sheet(`<h2>Conectar lector USB</h2><p>Para lectores que se conectan como <b>puerto serie (COM)</b>, por ejemplo ZKTeco QR500. Si tu lector escribe solo en el campo de escaneo, no necesitas esto.</p>
       <div class="field"><label for="ser-b">Velocidad (baudios)</label><select id="ser-b">${[9600,19200,38400,57600,115200].map(b=>`<option ${b===serBaud()?'selected':''}>${b}</option>`).join('')}</select><span class="muted" style="font-size:var(--t-xs);margin-top:4px">Normalmente 9600. Si al escanear salen caracteres extraños, prueba 115200.</span></div>
       <p class="muted" style="font-size:var(--t-xs)">Al tocar Conectar, el navegador mostrará la lista de puertos: elige el del lector (suele decir «USB Serial» o «COM»).</p>
@@ -3043,7 +3056,9 @@ const actions={
     let port;try{port=await navigator.serial.requestPort();}catch(e){return toast(e&&e.name==='SecurityError'?'Aquí el navegador no permite usar el puerto USB. Abre SIPRESTA directamente (en Chrome o Edge) desde su dirección web.':'No se eligió ningún puerto.');}
     sheet('');serAbrir(port,false);
   },
-  'serial-off':()=>{sheet('');serCerrar();},
+  'serial-off':()=>{ser.test=false;sheet('');serCerrar();},
+  'serial-fin':()=>{ser.test=false;sheet('');},
+  'serial-baud':async()=>{ser.test=false;await serCerrar();actions.serial();},
   'ir-fh':id=>{S.fh=id;render();setTimeout(()=>{const e=document.querySelector('.panel-list');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
   'ir-rev':()=>{S.fh='';render();setTimeout(()=>{const e=document.getElementById('sec-rev');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
   'ir-mnt':()=>{S.fi='mnt';S.tab.staff='inventario';scrollTo(0,0);render();},
