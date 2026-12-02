@@ -1102,6 +1102,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .epp-box p{margin:0}
 .epp-box .chk{font-weight:600}
 .epp-box.falta{outline:2px solid var(--red);outline-offset:2px}
+.chk.falta{color:var(--red);font-weight:600}
+.chk>input{flex:none}
 .epp-ficha{display:flex;flex-direction:column;gap:8px}
 .epp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}
 .epp-o{display:flex;align-items:center;gap:8px}
@@ -1118,6 +1120,25 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* todo lo que va directo en la página queda centrado en la misma columna (barras, accesos rápidos, avisos) */
 @media(min-width:861px){.main>*{margin-left:auto!important;margin-right:auto!important}}
 .cod-auto{font-weight:400}
+.bandeja{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-m);padding:16px 18px}
+.bandeja h3{font-size:var(--t-base);margin:0 0 10px}
+.pend-l{display:flex;flex-wrap:wrap;gap:8px}
+.pend{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 14px;cursor:pointer;max-width:100%}
+.pend b{font-size:var(--t-l);line-height:1}.pend>span{display:flex;flex-direction:column;font-size:var(--t-s);line-height:1.3}
+.pend .muted{font-size:var(--t-xs)}
+.pend.late{border-color:var(--red);background:var(--red-bg)}.pend.late b{color:var(--red)}
+.pend.warn{border-color:#d9a400;background:#fdf3d1}
+.pend-ok{display:flex;gap:6px;align-items:center;margin:0}
+@media(max-width:600px){.pend-l{display:grid;grid-template-columns:1fr 1fr}.pend{padding:8px 10px}.pend .muted{display:none}}
+.pend-ok svg{width:18px;height:18px}
+.tl{display:flex;align-items:center;gap:0;margin:8px 0 2px;font-size:var(--t-xs);color:var(--muted)}
+.tl span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tl i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line);background:var(--surface);flex:none}
+.tl em{flex:1;height:2px;background:var(--line);min-width:14px;margin:0 6px}
+.tl .ok i{background:var(--ink);border-color:var(--ink)}.tl .ok{color:var(--ink)}
+.tl .now i{background:var(--red);border-color:var(--red);box-shadow:0 0 0 3px var(--red-bg)}.tl .now{color:var(--ink);font-weight:600}
+.tl em.ok{background:var(--ink)}
+.tl-n{font-size:var(--t-s);margin-top:4px}
 .oper{font-size:var(--t-xs)}
 .foot-a{color:inherit;text-decoration:none;border-bottom:1px solid transparent;transition:border-color .15s,color .15s}
 .foot-a:hover,.foot-a:focus-visible{color:var(--ink);border-bottom-color:currentColor}
@@ -1174,7 +1195,7 @@ async function migrarPlazo24(){
     if(ts.length)toast('Plazo de préstamo actualizado a 24 h en '+ts.length+' herramientas.');
   }catch(e){mig24=false;}
 }
-const DEF={maxPorEstudiante:3,minutosRetiro:15,diasSancion:2,san1:5,san2:20,san3:40,sanExtra:1,sanTope:10,sanTol:15,horario:'',correo:'',telefono:'',ubicacion:'',mapa:'',instagram:''};
+const DEF={maxPorEstudiante:3,minutosRetiro:15,diasSancion:2,san1:5,san2:20,san3:40,sanExtra:1,sanTope:10,sanTol:15,revisarDev:true,prorroga:true,horario:'',correo:'',telefono:'',ubicacion:'',mapa:'',instagram:''};
 const S={go:{},sel:{},fic:'',fiv:'',fiu:'',fuf:'todos',fuc:'',fua:'',db:null,user:null,uid:null,isStaff:false,status:'cargando',view:'student',
   tab:{student:'catalogo',staff:'hoy'},name:'',tools:[],loans:[],sanc:[],users:[],cfg:{...DEF},prof:{},
   q:'',fh:'',fi:'',qe:'',qh:'',qi:'',qu:'',fur:'',draft:null,invModo:'lista',bulk:false,cat:'Todas',loaded:{tools:false,loans:false},hist:40};
@@ -1196,7 +1217,9 @@ function estado(l){
   return l.estado;
 }
 const vivo=l=>{const e=estado(l);return e==='reservado'||e==='entregado'||e==='atrasado';};
-const ocupadas=id=>S.loans.filter(l=>l.herramientaId===id&&vivo(l)).length;
+const enRevision=l=>l.estado==='devuelto'&&l.revision==='pendiente';
+const ocupadas=id=>S.loans.filter(l=>l.herramientaId===id&&(vivo(l)||enRevision(l))).length;
+const revCampos=()=>S.cfg.revisarDev!==false?{revision:'pendiente'}:{};
 const clp=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CL');
 const ESTADOS=[['buena','Buena'],['mant','En mantención'],['baja','Dada de baja']];
 const estT=t=>(t&&(t.estado==='mant'||t.estado==='baja'))?t.estado:'buena';
@@ -1247,7 +1270,7 @@ function toastUndo(m,fn){
   e.appendChild(b);clearTimeout(toast.t);toast.t=setTimeout(()=>{e.textContent='';},8000);
 }
 async function deshacerDevol(prev,toolsPrev,now){
-  for(const p of prev)await S.db.doc('prestamos/'+p.id).update({estado:'entregado',devueltoEn:null,condicion:null,nota:p.nota==null?null:p.nota,devueltoPor:null,devueltoPorCorreo:null});
+  for(const p of prev)await S.db.doc('prestamos/'+p.id).update({estado:'entregado',devueltoEn:null,condicion:null,nota:p.nota==null?null:p.nota,devueltoPor:null,devueltoPorCorreo:null,revision:null});
   for(const t of toolsPrev)await S.db.doc('herramientas/'+t.id).update({fuera:t.fuera||0,fueraExtra:t.fueraExtra||0,mantenciones:t.mantenciones||[]});
   const ids=new Set(prev.map(p=>p.id)),cr=iso(now);
   for(const x of (S.sanc||[]).filter(x=>x.creado===cr&&(ids.has(x.prestamoId)||(x.prestamoIds||[]).some(i=>ids.has(i)))))await col('sanciones').doc(x.id).delete();
@@ -1442,15 +1465,16 @@ function quienHTML(l){
 const yoNombre=()=>S.name||S.myEmail||'Equipo del taller';
 const yo=pref=>({[pref+'Por']:yoNombre(),[pref+'PorCorreo']:S.myEmail||''});
 function operadoresHTML(l){
-  if(!S.isStaff||!(l.entregadoPor||l.devueltoPor))return '';
-  return `<span class="muted oper">${l.entregadoPor?'Entregó: '+esc(l.entregadoPor):''}${l.entregadoPor&&l.devueltoPor?' · ':''}${l.devueltoPor?'Recibió: '+esc(l.devueltoPor):''}</span>`;
+  if(!S.isStaff||!(l.entregadoPor||l.devueltoPor||l.prorroga))return '';
+  const p=[l.entregadoPor?'Entregó: '+esc(l.entregadoPor):'',l.devueltoPor?'Recibió: '+esc(l.devueltoPor):'',l.prorroga?'Pidió más plazo el '+esc(fmt(l.prorroga)):''].filter(Boolean);
+  return `<span class="muted oper">${p.join(' · ')}</span>`;
 }
 function loanRow(l,opts){
   const t=T(l.herramientaId),e=estado(l);
   const nombre=t?t.nombre:'(herramienta eliminada)';
   const sel=opts.sel&&(S.devSel||[]).includes(l.id);
   return `<div class="row ${e==='atrasado'?'late':''}${sel?' selrow':''}"><div class="row-lead">${opts.sel?`<input type="checkbox" class="rsel" data-act="dsel" data-id="${l.id}" ${sel?'checked':''} aria-label="Seleccionar ${esc(nombre)}">`:''}${t?`<span class="row-img">${t.fotoId?`<img src="${fotoUrl(t.fotoId)}" alt="" loading="lazy">`:ilustracion(t)}</span>`:''}<div class="row-main"><span class="row-title">${esc(nombre)} ${t?`<span class="mono muted">${esc(t.codigo||'')}</span>`:''}</span>
-    ${opts.persona?quienHTML(l):''}<span class="muted">${esc(infoLinea(l))}</span>${operadoresHTML(l)}${(l.unidadBien||l.unidadSerie)?`<span class="muted">Unidad: ${esc(l.unidadBien||'—')}${l.unidadSerie?' · serie '+esc(l.unidadSerie):''}</span>`:''}${l.nota?`<span class="muted">Observación: ${esc(l.nota)}</span>`:''}${l.motivoExcepcion?`<span class="muted">Excepción: ${esc(l.motivoExcepcion)}</span>`:''}</div></div>
+    ${opts.persona?quienHTML(l):''}${opts.tl?lineaTiempo(l):`<span class="muted">${esc(infoLinea(l))}</span>`}${operadoresHTML(l)}${(l.unidadBien||l.unidadSerie)?`<span class="muted">Unidad: ${esc(l.unidadBien||'—')}${l.unidadSerie?' · serie '+esc(l.unidadSerie):''}</span>`:''}${l.nota?`<span class="muted">Observación: ${esc(l.nota)}</span>`:''}${l.motivoExcepcion?`<span class="muted">Excepción: ${esc(l.motivoExcepcion)}</span>`:''}</div></div>
     <div class="row-acts">${pill(e)}${opts.acts?opts.acts(l,e):''}</div></div>`;
 }
 
@@ -1459,11 +1483,11 @@ function misPrestamos(){
   if(!S.loaded.loans)return skelRows('Activos',2);
   const mine=S.loans.filter(l=>l.estudianteId===S.uid).sort((a,b)=>ts(b.creado)-ts(a.creado));
   const act=mine.filter(vivo),hist=mine.filter(l=>!vivo(l)).slice(0,10);
-  const cancel=(l,e)=>e==='reservado'?`<button class="btn small" data-act="res-qr" data-id="${l.id}">Comprobante</button><button class="btn small" data-act="cancelar" data-id="${l.id}">Cancelar</button>`:'';
+  const cancel=(l,e)=>e==='reservado'?`<button class="btn small" data-act="res-qr" data-id="${l.id}">Comprobante</button><button class="btn small" data-act="cancelar" data-id="${l.id}">Cancelar</button>`:puedeProrrogar(l)?`<button class="btn small" data-act="prorroga" data-id="${l.id}">Necesito más tiempo</button>`:'';
   let h='';
   const s=sancionDe(S.uid,'');
   if(s)h+=`<div class="note bad"><b>Sanción activa hasta ${esc(fmt(s.hasta))}.</b> ${esc(s.motivo||'')}</div>`;
-  h+=`<section class="panel-list"><h3>Activos <span class="mono muted">${act.length} de ${S.cfg.maxPorEstudiante}</span></h3>${act.length?act.map(l=>loanRow(l,{acts:cancel})).join(''):`<div class="vacio">${ilusVacia('martillo')}<b>No tienes reservas ni préstamos activos</b><span class="muted">Cuando reserves una herramienta, la verás aquí con su plazo.</span><button class="btn primary" type="button" data-act="tab" data-id="student:catalogo">Ver catálogo</button></div>`}</section>`;
+  h+=`<section class="panel-list"><h3>Activos <span class="mono muted">${act.length} de ${S.cfg.maxPorEstudiante}</span></h3>${act.length?act.map(l=>loanRow(l,{acts:cancel,tl:1})).join(''):`<div class="vacio">${ilusVacia('martillo')}<b>No tienes reservas ni préstamos activos</b><span class="muted">Cuando reserves una herramienta, la verás aquí con su plazo.</span><button class="btn primary" type="button" data-act="tab" data-id="student:catalogo">Ver catálogo</button></div>`}</section>`;
   if(hist.length)h+=`<section class="panel-list"><h3>Historial reciente</h3>${hist.map(l=>loanRow(l,{})).join('')}</section>`;
   return h;
 }
@@ -1502,6 +1526,39 @@ function miPerfil(){
   h+=`<p class="muted">Tu RUN, matrícula y carrera los registra el encargado del taller. Si ves un error, avísale en el mesón o escribe al correo del taller.</p>`;
   return h;
 }
+/* ---------- Primer ingreso guiado (estudiante) ---------- */
+const aceptKey=()=>'sipresta-acepta-'+(S.uid||'');
+function aceptoLocal(){try{return !!localStorage.getItem(aceptKey());}catch(e){return false;}}
+function bienvenida(){
+  if(S.isStaff||!S.uid||S.status!=='ok'||!S.loaded||!S.loaded.cfg||bienvenida.vista)return;
+  if(S.acept||aceptoLocal()){S.reglasOk=true;return;}
+  if(!S.aceptCargada&&!bienvenida.espera){bienvenida.espera=setTimeout(()=>{S.aceptCargada=true;bienvenida();},2500);return;}
+  if(!S.aceptCargada||document.querySelector('#sheet .overlay'))return;
+  bienvenida.vista=true;const c=S.cfg;
+  sheet(`<h2>Bienvenido a SIPRESTA</h2><p class="muted">Antes de tu primera reserva, confirma estos datos. Solo se pide una vez.</p>
+    <div class="field"><label>Nombre</label><input value="${esc(S.name||'')}" disabled><span class="muted" style="font-size:var(--t-xs);margin-top:4px">Si tu nombre está mal, avísale al encargado en el mesón.</span></div>
+    <div class="field"><label for="b-tel">Teléfono (opcional)</label><input id="b-tel" type="tel" inputmode="tel" placeholder="+56 9 1234 5678" autocomplete="tel"><span class="muted" style="font-size:var(--t-xs);margin-top:4px">Solo para contactarte por una herramienta prestada.</span></div>
+    <ol class="onb"><li>${ico('reloj')}<div><b>Plazos</b><span>Retiras la reserva en ${c.minutosRetiro} minutos y devuelves según el plazo de cada herramienta. Hasta ${c.maxPorEstudiante} herramientas a la vez.</span></div></li>
+    <li>${ico('alerta')}<div><b>Atrasos</b><span>Cada atraso bloquea tus reservas: ${sanEsc()[0]} días hábiles la primera vez, ${sanEsc()[1]} la segunda y ${sanEsc()[2]} desde la tercera${txtExtra()}.</span></div></li>
+    <li>${ico('llave')}<div><b>Cuidado</b><span>Devuelve la herramienta limpia y completa. Si vuelve dañada, el taller evalúa su reparación o reposición.</span></div></li></ol>
+    <label class="chk"><input type="checkbox" id="b-reg"> Leí y acepto el reglamento del taller</label>
+    <label class="chk"><input type="checkbox" id="b-epp"> Usaré los elementos de protección personal (EPP) que corresponden a cada herramienta</label>
+    <div class="actions"><button class="btn" type="button" data-act="bienv-luego">Ahora no</button><button class="btn primary" type="button" data-act="bienv-ok">Aceptar y continuar</button></div>`);
+}
+
+/* ---------- Línea de tiempo y más plazo (estudiante) ---------- */
+const fmtP=x=>fmt(x).replace(/\.$/,'');
+function lineaTiempo(l){
+  const e=estado(l),res=!!l.retiroLimite;
+  const pasos=[...(res?[['Reservada',e==='reservado'?'now':'ok']]:[]),[e==='atrasado'?'Atrasada':'En tu poder',e==='reservado'?'':(e==='devuelto'?'ok':'now')],['Devuelta',e==='devuelto'?'ok':'']];
+  const prox=e==='reservado'?`Retírala en el mesón antes de las <b>${esc(hora(ts(l.retiroLimite)))}</b>.`:e==='atrasado'?'Devuélvela hoy: cada día de atraso aumenta la sanción.':e==='entregado'?`Devuélvela antes del <b>${esc(fmtP(l.venceEn))}</b>${l.prorroga?' (plazo extendido)':''}.`:'';
+  return `<div class="tl" aria-label="Estado del préstamo">${pasos.map((p,i)=>`${i?`<em class="${p[1]?'ok':''}"></em>`:''}<span class="${p[1]}"><i></i>${p[0]}</span>`).join('')}</div>${prox?`<div class="tl-n">${prox}</div>`:''}`;
+}
+function puedeProrrogar(l){
+  return S.cfg.prorroga!==false&&l.estudianteId===S.uid&&estado(l)==='entregado'&&!l.prorroga&&!S.loans.some(x=>x.id!==l.id&&x.herramientaId===l.herramientaId&&estado(x)==='reservado');
+}
+const nuevoVence=l=>ajustarVence(ts(l.venceEn)+(l.plazoHoras||(T(l.herramientaId)||{}).plazoHoras||24)*3600e3);
+
 function student(){
   const n=misActivos().length;
   const tabs=[['catalogo','Catálogo'],['mios','Mis préstamos'+(n?' ('+n+')':'')],['reglas','Reglas']];
@@ -1555,7 +1612,7 @@ function staffHoy(){
   const kp=(c,t,n,s,k)=>k?`<button type="button" class="kpi ${c}${F===k?' on':''}" data-act="fh" data-id="${k}" aria-pressed="${F===k}"><span class="kpi-t">${t}</span><b>${n}</b><span class="kpi-c">${s}</span></button>`:`<div class="kpi ${c}"><span class="kpi-t">${t}</span><b>${n}</b><span class="kpi-c">${s}</span></div>`;
   const qe=norm(S.qe||'').trim(),okQ=x=>coincideLoan(x.l,qe);
   const enV=(F==='atr'?en.filter(x=>x.e==='atrasado'):en).filter(okQ),porV=por.filter(okQ);
-  let h=`<div class="kpis">${kp('k-ok','Por retirar',por.length,'Reservas pendientes','por')}${kp('k-act','En préstamo',en.length,'Herramientas fuera del taller','en')}${kp('k-late','Atrasados',atr,'Requieren seguimiento','atr')}<button type="button" class="kpi k-mnt" data-act="ir-sanc"><span class="kpi-t">Sanciones activas</span><b>${san}</b><span class="kpi-c">Estudiantes bloqueados · ver en Usuarios</span></button></div>`;
+  let h=bandejaHoy()+`<div class="kpis">${kp('k-ok','Por retirar',por.length,'Reservas pendientes','por')}${kp('k-act','En préstamo',en.length,'Herramientas fuera del taller','en')}${kp('k-late','Atrasados',atr,'Requieren seguimiento','atr')}<button type="button" class="kpi k-mnt" data-act="ir-sanc"><span class="kpi-t">Sanciones activas</span><b>${san}</b><span class="kpi-c">Estudiantes bloqueados · ver en Usuarios</span></button></div>`;
   h+=`<form class="scan" data-form="scan"><input id="scan" class="search" placeholder="Escanea cédula, herramienta o comprobante y Enter" autocomplete="off" aria-label="Escanear cédula, herramienta o comprobante"><button class="btn" type="button" data-act="cam-e" id="e-camb">${ico('cam')}Cámara</button><button class="btn primary" type="submit">Prestar</button><button class="btn" type="button" data-act="dev-qr">Devolución con QR</button><button class="btn" type="button" data-act="mostrador">Modo mostrador</button></form><div id="e-cam" class="cam" style="display:none"><video id="e-vid" playsinline muted></video><span class="cam-aim"></span><span class="cam-msg">Apunta a la cédula, la herramienta o el comprobante</span></div><label class="cam-foto" id="e-foto" hidden><input type="file" accept="image/*" capture="environment" hidden data-foto-scan="e">¿La cámara no lee el código? <u>Toma una foto</u></label>`;
   h+=`<div class="filters"><input id="qe" class="search" type="search" placeholder="Buscar estudiante por nombre o RUN, o por herramienta" value="${esc(S.qe||'')}" aria-label="Buscar préstamos por estudiante" autocomplete="off"></div>`;
   if(qe&&!enV.length&&!porV.length)h+=`<div class="note">Ningún préstamo ni reserva coincide con «${esc(S.qe)}».</div>`;
@@ -1563,10 +1620,51 @@ function staffHoy(){
   const vivos=new Set(enV.map(x=>x.l.id));S.devSel=(S.devSel||[]).filter(id=>vivos.has(id));
   const nSel=S.devSel.length,todos=enV.length&&nSel===enV.length;
   const bulk=enV.length>1||nSel?`<div class="bulk${nSel?' on':''}" style="margin:0;border-radius:0;border-width:0 0 1px"><label class="chk"><input type="checkbox" data-act="dsel-todos" ${todos?'checked':''}> Seleccionar todas</label><span class="muted bulk-h">${nSel?nSel+' seleccionada'+(nSel===1?'':'s'):'Marca varias para devolverlas juntas'}</span>${nSel?`<span class="bulk-a"><button class="btn small" type="button" data-act="dsel-nada">Quitar selección</button><button class="btn primary small" type="button" data-act="devolver-varias">Registrar devolución (${nSel})</button></span>`:''}</div>`:'';
-  if(F!=='por')h+=`<section class="panel-list"><h3>${F==='atr'?'Atrasados':'En préstamo'} <span class="mono muted">${enV.length}</span></h3>${bulk}${enV.length?enV.map(x=>loanRow(x.l,{persona:1,sel:1,acts:(l,e)=>`${e==='atrasado'?`<button class="btn small" data-act="aviso" data-id="${l.id}">Avisar</button>`:''}<button class="btn small" data-act="comprobante" data-id="${l.id}">Comprobante</button><button class="btn primary small" data-act="devolver" data-id="${l.id}">Registrar devolución</button>`})).join(''):`<div class="empty-a"><p class="empty">${F==='atr'?'No hay préstamos atrasados.':'No hay herramientas fuera del taller.'}</p>${F==='atr'?'':'<button class="btn" type="button" data-act="scan-foco">Nuevo préstamo</button>'}</div>`}</section>`;
+  if(F!=='por')h+=`<section class="panel-list"><h3>${F==='atr'?'Atrasados':'En préstamo'} <span class="mono muted">${enV.length}</span></h3>${bulk}${enV.length?enV.map(x=>loanRow(x.l,{persona:1,sel:1,acts:(l,e)=>`${e==='atrasado'?`<button class="btn small" data-act="aviso" data-id="${l.id}">Avisar</button>`:''}<button class="btn small" data-act="comprobante" data-id="${l.id}">Comprobante</button>${e==='atrasado'?'':`<button class="btn small" data-act="devolver-dano" data-id="${l.id}" title="Registrar devolución con daño o faltante">Con daño</button>`}<button class="btn primary small" data-act="devolver" data-id="${l.id}">${e==='atrasado'?'Registrar devolución':'Recibir'}</button>`})).join(''):`<div class="empty-a"><p class="empty">${F==='atr'?'No hay préstamos atrasados.':'No hay herramientas fuera del taller.'}</p>${F==='atr'?'':'<button class="btn" type="button" data-act="scan-foco">Nuevo préstamo</button>'}</div>`}</section>`;
   if(F!=='en'&&F!=='atr')h+=`<section class="panel-list"><h3>Reservas por retirar <span class="mono muted">${porV.length}</span></h3>${porV.length?porV.map(x=>loanRow(x.l,{persona:1,acts:l=>`<button class="btn small" data-act="aviso" data-id="${l.id}">Avisar</button><button class="btn primary small" data-act="entregar" data-id="${l.id}">Entregar</button><button class="btn small" data-act="cancelar" data-id="${l.id}">Cancelar</button>`})).join(''):'<p class="empty">No hay reservas pendientes.</p>'}</section>`;
+  const rv=S.loans.filter(enRevision).sort((a,b)=>ts(a.devueltoEn)-ts(b.devueltoEn));
+  if(rv.length&&!F)h+=`<section class="panel-list" id="sec-rev"><h3>En revisión <span class="mono muted">${rv.length}</span>${rv.length>1?'<button class="btn small" type="button" data-act="rev-todas" style="margin-left:auto">Todas listas</button>':''}</h3><p class="muted" style="padding:12px 24px 0;font-size:var(--t-xs)">Devueltas y aún no disponibles. Revisa que estén completas y limpias.</p>${rv.map(l=>{const t=T(l.herramientaId);return `<div class="row"><div class="row-lead"><div class="row-main"><span class="row-title">${esc(t?t.nombre:'Herramienta')} <span class="mono muted">${esc(t?t.codigo||'':'')}</span></span><span class="muted">Devuelta por ${esc(persona(l))} · ${esc(fmt(l.devueltoEn))}${l.devueltoPor?' · recibió '+esc(l.devueltoPor):''}</span></div></div><div class="row-acts"><button class="btn small" data-act="rev-dano" data-id="${l.id}">Con daño</button><button class="btn primary small" data-act="rev-ok" data-id="${l.id}">Lista para prestar</button></div></div>`;}).join('')}</section>`;
   return h;
 }
+/* ---------- Ficha del estudiante (al escanear su cédula) ---------- */
+function loansDe(u){const k=new Set();return S.loans.filter(l=>((u.uid&&l.estudianteId===u.uid)||(u.id&&l.estudianteId===u.id)||loansDeUser(u).includes(l))&&!k.has(l.id)&&k.add(l.id));}
+function fichaEstudiante(u){
+  S.fichaU=u;const reg=!!u.id;
+  const ls=reg?loansDe(u):S.loans.filter(l=>l.estudianteRun&&normId(l.estudianteRun)===normId(u.run||''));
+  const act=ls.filter(l=>{const e=estado(l);return e==='entregado'||e==='atrasado';}),res=ls.filter(l=>estado(l)==='reservado');
+  const sc=reg?userSanc(u):null,max=S.cfg.maxPorEstudiante;
+  const fila=(l,acts)=>{const t=T(l.herramientaId),e=estado(l);return `<div class="it"><span class="it-t"><b>${esc(t?t.nombre:'Herramienta')}</b> <span class="mono muted">${esc(t?t.codigo||'':'')}</span><br><span class="muted">${esc(infoLinea(l))}</span> ${e==='atrasado'?pill(e):''}</span><span class="row-acts">${acts}</span></div>`;};
+  const puede=reg&&u.habilitado!==false&&!sc&&act.length+res.length<max;
+  sheet(`<h2>${esc(u.nombre||'Estudiante')}</h2>
+    <p class="muted">${[u.run?'RUN '+esc(fmtRun(u.run)):'',reg?esc(ROL_N[rolDe(u)]):'No está en el registro de usuarios',u.correo?esc(u.correo):''].filter(Boolean).join(' · ')}</p>
+    <p>${reg?userEstado(u):'<span class="dot off">Sin registro</span>'} <span class="muted" style="margin-left:8px">${act.length+res.length} de ${max} en uso</span></p>
+    ${(()=>{const a=(S.acepts||{})[u.uid||'']||(u.correo?Object.values(S.acepts||{}).find(x=>x.correo&&x.correo===String(u.correo).toLowerCase()):null);return a?`<p class="muted" style="font-size:var(--t-xs)">Aceptó el reglamento y el uso de EPP el ${esc(fmt(a.fecha))}${a.telefono?' · Tel. '+esc(a.telefono):''}</p>`:reg?'<p class="muted" style="font-size:var(--t-xs)">Aún no acepta el reglamento en la app.</p>':'';})()}
+    ${sc?`<div class="note bad"><b>Sancionado hasta ${esc(fmt(sc.hasta))}.</b> ${esc(sc.motivo||'')}</div>`:''}
+    ${res.length?`<h3 class="label" style="margin-top:14px">Reservas por retirar</h3><div class="items">${res.map(l=>fila(l,`<button class="btn primary small" data-act="entregar" data-id="${l.id}">Entregar</button>`)).join('')}</div>`:''}
+    <h3 class="label" style="margin-top:14px">En su poder</h3>${act.length?`<div class="items">${act.map(l=>fila(l,`${estado(l)==='atrasado'?'':`<button class="btn small" data-act="devolver-dano" data-id="${l.id}">Con daño</button>`}<button class="btn primary small" data-act="devolver" data-id="${l.id}">Recibir</button>`)).join('')}</div>`:'<p class="muted">No tiene herramientas en préstamo.</p>'}
+    <div class="actions"><button class="btn" type="button" data-act="ficha-cerrar">Cerrar</button>${puede||!reg?`<button class="btn primary" type="button" data-act="ficha-prestar">Prestar herramientas</button>`:''}</div>`,'wide');
+}
+
+/* ---------- Bandeja de pendientes del día ---------- */
+function bandejaHoy(){
+  const now=Date.now(),finDia=new Date(now);finDia.setHours(23,59,59,999);
+  const atr=S.loans.filter(l=>estado(l)==='atrasado');
+  const porVencer=S.loans.filter(l=>estado(l)==='reservado'&&ts(l.retiroLimite)-now<15*60e3);
+  const hoy=S.loans.filter(l=>estado(l)==='entregado'&&ts(l.venceEn)<=finDia.getTime());
+  const rev=S.loans.filter(enRevision);
+  const mnt=S.tools.filter(t=>(t.fuera||0)>0||estT(t)==='mant');
+  const sFin=S.sanc.filter(x=>x.activa&&ts(x.hasta)>now&&ts(x.hasta)<=finDia.getTime()+864e5);
+  const nombres=ls=>{const n=[...new Set(ls.map(persona))];return n.slice(0,3).join(', ')+(n.length>3?' y '+(n.length-3)+' más':'');};
+  const it=(c,n,txt,sub,act,id)=>n?`<button type="button" class="pend ${c}" data-act="${act}" data-id="${id||''}"><b>${n}</b><span><span class="pend-t">${txt}</span>${sub?`<span class="muted">${esc(sub)}</span>`:''}</span></button>`:'';
+  const h=[it('late',atr.length,atr.length===1?'préstamo atrasado':'préstamos atrasados',nombres(atr),'ir-fh','atr'),
+    it('warn',porVencer.length,porVencer.length===1?'reserva por vencer (15 min)':'reservas por vencer (15 min)',nombres(porVencer),'ir-fh','por'),
+    it('',hoy.length,hoy.length===1?'devolución esperada hoy':'devoluciones esperadas hoy',nombres(hoy),'ir-fh','en'),
+    it('',rev.length,rev.length===1?'herramienta por revisar':'herramientas por revisar','Confírmalas para volver a prestarlas','ir-rev'),
+    it('',mnt.length,mnt.length===1?'herramienta en mantención':'herramientas en mantención',mnt.slice(0,3).map(t=>t.nombre).join(', '),'ir-mnt'),
+    it('',sFin.length,sFin.length===1?'sanción termina hoy o mañana':'sanciones terminan hoy o mañana','','ir-sanc')].join('');
+  return `<section class="bandeja" aria-label="Pendientes de hoy"><h3>Pendientes de hoy</h3>${h?`<div class="pend-l">${h}</div>`:`<p class="muted pend-ok">${ico('ok')} Todo al día. No hay pendientes.</p>`}</section>`;
+}
+
 const invOk=t=>{const FI=S.fi;if(!FI)return true;if(FI==='sinfoto')return !t.fotoId&&t.activa!==false;if(FI==='oculta')return t.activa===false;if(FI==='disp')return disp(t)>0;if(FI==='mnt')return (t.fuera||0)>0||estT(t)==='mant';if(FI==='buena')return estT(t)==='buena';if(FI==='baja')return estT(t)==='baja';return Math.max(0,(t.stock||0)-Math.min(t.fuera||0,t.stock||0)-disp(t))>0;};
 function staffInventario(){
   const q=S.qi.trim().toLowerCase();
@@ -1714,6 +1812,7 @@ async function procesarScanEstacion(c){
   c=String(c||'').trim();if(!c)return;
   if(S.mostrador){await scanMostrador(c);const f=document.getElementById('scan');if(f)f.focus();return;}
   const r=parseScan(c);
+  if(r&&(r.t==='run'||r.t==='user')){const u=r.t==='user'?r.user:(S.users.find(x=>x.run&&normId(x.run)===normId(r.run))||{nombre:'RUN '+fmtRun(r.run),run:r.run});fichaEstudiante(u);return;}
   if(r&&r.t==='res')await entregarReserva(r.id);
   else if(r&&r.t==='tool'&&debeDevolver(r)){actions['dev-qr']();escaneoDev(c);}
   else{actions.prestar('');aplicarEscaneo(c);}
@@ -2191,7 +2290,9 @@ function staffAjustes(){
    <div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:end">
    ${fld('a-sanx','Días extra por cada día de atraso',sanCfg().extra,'','type="number" min="0" max="30"')}
    ${fld('a-sant','Máximo de días extra',sanCfg().tope,'','type="number" min="0" max="200"')}
-   ${fld('a-sanl','Tolerancia (minutos)',sanCfg().tol,'','type="number" min="0" max="240"')}</div></fieldset>
+   ${fld('a-sanl','Tolerancia (minutos)',sanCfg().tol,'','type="number" min="0" max="240"')}</div>
+   <label class="chk" style="margin-top:14px"><input type="checkbox" id="a-prorr" ${S.cfg.prorroga!==false?'checked':''}> Los estudiantes pueden pedir más plazo una vez por préstamo, si nadie espera la herramienta</label>
+   <label class="chk"><input type="checkbox" id="a-revd" ${S.cfg.revisarDev!==false?'checked':''}> Revisar las herramientas devueltas antes de volver a prestarlas</label></fieldset>
    <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Guardar condiciones</button></div></div></form>
   ${esAdmin()?reglasForm():''}
   ${categoriasForm()}
@@ -2310,6 +2411,7 @@ function paint(){
   if(S.slide){const mn=root.querySelector('.main');if(mn)mn.classList.add('sl-'+S.slide);S.slide='';}
   if(aid){const n=document.getElementById(aid);if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss);}catch(e){}}}
   if(S.status!=='cargando'&&(S.status!=='ok'||(S.loaded&&S.loaded.tools)))ocultarSplash();
+  bienvenida();
   /* al cambiar de sección, partir desde arriba */
   const vk=JSON.stringify(S.tab);if(paint.vk!==undefined&&paint.vk!==vk){window.scrollTo(0,0);const mn=root.querySelector('.main');if(mn)mn.scrollTop=0;}paint.vk=vk;
 }
@@ -2375,7 +2477,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitHero);
   addEventListener('touchend',()=>{if(!pn)return;const p=pn;pn=null;p.style.transition='transform .2s ease';if(dy>110){p.style.transform='translateY(100%)';setTimeout(()=>sheet(''),180);}else p.style.transform='';},{passive:true});
 })();
 function sheet(html,cls){
-  if(!html)camStop();
+  if(!html){camStop();S.fichaU=null;}
   $('#sheet').innerHTML=html?`<div class="overlay"><div class="panel ${cls||''}" role="dialog" aria-modal="true">${html}</div></div>`:'';
   if(html){const f=$('#sheet input:not([type=radio]):not([type=checkbox]):not([type=file]),#sheet select,#sheet textarea');if(f)f.focus();}
 }
@@ -2494,7 +2596,54 @@ const actions={
     const t=T(l.herramientaId);toastUndo('Entregada: '+(t?t.nombre:'herramienta')+'.',()=>S.db.doc('prestamos/'+id).update({estado:'reservado',entregadoEn:null,venceEn:null}));
   },
 
-  devolver:id=>{
+  /* Devolución a tiempo: un toque y «Deshacer». Con atraso o daño se abre el formulario. */
+  devolver:async id=>{
+    const l=S.loans.find(x=>x.id===id);if(!l)return;
+    if(estado(l)==='atrasado')return actions['devolver-form'](id);
+    const t=T(l.herramientaId),now=Date.now();
+    await S.db.doc('prestamos/'+id).update({estado:'devuelto',devueltoEn:iso(now),condicion:'ok',nota:null,...yo('devuelto'),...revCampos()});
+    if(S.fichaU)setTimeout(()=>fichaEstudiante(S.fichaU),350);
+    toastUndo('Devuelta: '+(t?t.nombre:'herramienta')+(S.cfg.revisarDev!==false?' · queda en revisión.':'.'),()=>deshacerDevol([{id,nota:l.nota}],[],now));
+  },
+  'rev-ok':async id=>{await S.db.doc('prestamos/'+id).update({revision:'ok',...yo('revisado'),revisadoEn:iso(Date.now())});toast('Lista para prestar.');},
+  'rev-todas':async()=>{const ls=S.loans.filter(enRevision);for(const l of ls)await S.db.doc('prestamos/'+l.id).update({revision:'ok',...yo('revisado'),revisadoEn:iso(Date.now())});toast(ls.length+(ls.length===1?' herramienta lista':' herramientas listas')+' para prestar.');},
+  'rev-dano':async id=>{
+    const l=S.loans.find(x=>x.id===id),t=l&&T(l.herramientaId);if(!l||!t)return;const now=Date.now(),conU=unidadesDe(t).length>0;
+    const mm={id:'m'+now.toString(36),fecha:iso(now),motivo:'Daño o faltante detectado en la revisión',unidad:'',ref:l.unidadBien||l.unidadSerie||'',por:S.name||'',estado:'abierta'};
+    await S.db.doc('herramientas/'+t.id).update({...(conU?{fuera:(t.fuera||0)+1,fueraExtra:(t.fueraExtra||0)+1}:{fuera:(t.fuera||0)+1}),mantenciones:[...(t.mantenciones||[]),mm]});
+    await S.db.doc('prestamos/'+id).update({revision:'dano',condicion:'dano',...yo('revisado'),revisadoEn:iso(now)});
+    toast(t.nombre+' pasó a mantención.');
+  },
+  'ficha-prestar':()=>{const u=S.fichaU;sheet('');S.fichaU=null;actions.prestar('');if(u)setTimeout(()=>setEst(u.nombre||fmtRun(u.run||'')),60);},
+  'ficha-cerrar':()=>{S.fichaU=null;sheet('');},
+  'bienv-luego':()=>{sheet('');toast('Te lo pediremos antes de tu primera reserva.');},
+  'bienv-ok':async()=>{
+    const r=document.getElementById('b-reg'),e=document.getElementById('b-epp');
+    if(!r.checked||!e.checked){(!r.checked?r:e).closest('.chk').classList.add('falta');return toast('Marca las dos casillas para continuar.');}
+    const d={nombre:S.name||'',correo:S.myEmail||'',telefono:val('b-tel'),reglamento:true,epp:true,fecha:iso(Date.now()),version:1};
+    try{localStorage.setItem(aceptKey(),d.fecha);}catch(x){}
+    S.reglasOk=true;S.acept=d;sheet('');toast('¡Listo! Ya puedes reservar herramientas.');
+    try{await col('aceptaciones').doc(S.uid).set(d);}catch(x){}
+  },
+  prorroga:id=>{
+    const l=S.loans.find(x=>x.id===id);if(!l)return;
+    if(!puedeProrrogar(l))return toast(l.prorroga?'Ya pediste más plazo para este préstamo.':'No es posible extender este préstamo: alguien reservó esta herramienta.');
+    const t=T(l.herramientaId),nv=nuevoVence(l);
+    sheet(`<h2>Más plazo para ${esc(t?t.nombre:'tu herramienta')}</h2><p>Tu plazo actual termina el <b>${esc(fmtP(l.venceEn))}</b>. Con la extensión, deberás devolverla el <b>${esc(fmtP(iso(nv)))}</b>.</p>
+      <p class="muted">Puedes pedir más plazo <b>una sola vez</b> por préstamo, y solo si nadie más reservó esta herramienta.</p>
+      <div class="actions">${close}<button class="btn primary" type="button" data-act="prorroga-ok" data-id="${id}">Extender plazo</button></div>`);
+  },
+  'prorroga-ok':async id=>{
+    const l=S.loans.find(x=>x.id===id);if(!l||!puedeProrrogar(l)){sheet('');return toast('Ya no es posible extender este préstamo.');}
+    const nv=nuevoVence(l);
+    await S.db.doc('prestamos/'+id).update({venceEn:iso(nv),prorroga:iso(Date.now()),venceOriginal:l.venceEn,aviso60:null,aviso30:null,aviso15:null});
+    sheet('');toast('Plazo extendido hasta el '+fmtP(iso(nv))+'.');
+  },
+  'ir-fh':id=>{S.fh=id;render();setTimeout(()=>{const e=document.querySelector('.panel-list');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
+  'ir-rev':()=>{S.fh='';render();setTimeout(()=>{const e=document.getElementById('sec-rev');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},60);},
+  'ir-mnt':()=>{S.fi='mnt';S.tab.staff='inventario';scrollTo(0,0);render();},
+  'devolver-dano':id=>{actions['devolver-form'](id);const r=document.querySelector('input[name=cond][value=dano]');if(r)r.checked=true;},
+  'devolver-form':id=>{
     const l=S.loans.find(x=>x.id===id);if(!l)return;
     const t=T(l.herramientaId),late=estado(l)==='atrasado';
     sheet(`<h2>Registrar devolución</h2><p><b>${esc(t?t.nombre:'Herramienta')}</b> · ${esc(persona(l))}</p>
@@ -2525,7 +2674,7 @@ const actions={
     const grupos=gruposAtraso(ls),aplicar=grupos.map((g,i)=>!!(document.getElementById('dv-s-'+i)||{}).checked);
     const plan=grupos.map((g,i)=>{const vez=atrasosPrevios(g.ls[0])+1,c=calcSancion(vez-1,g.ls,now);return {g,vez,dh:c.total,dA:c.dA,ok:aplicar[i]&&c.total>0};});
     const porTool={},prevL=ls.map(l=>({id:l.id,nota:l.nota})),prevT=[...new Set(ls.filter(l=>danos.has(l.id)).map(l=>l.herramientaId))].map(T).filter(Boolean).map(t=>({id:t.id,fuera:t.fuera,fueraExtra:t.fueraExtra,mantenciones:t.mantenciones}));
-    for(const l of ls){const d=danos.has(l.id);await S.db.doc('prestamos/'+l.id).update({estado:'devuelto',devueltoEn:iso(now),condicion:d?'dano':'ok',nota:nota||null,...yo('devuelto')});if(d)(porTool[l.herramientaId]=porTool[l.herramientaId]||[]).push(l);}
+    for(const l of ls){const d=danos.has(l.id);await S.db.doc('prestamos/'+l.id).update({estado:'devuelto',devueltoEn:iso(now),condicion:d?'dano':'ok',nota:nota||null,...yo('devuelto'),...(d?{}:revCampos())});if(d)(porTool[l.herramientaId]=porTool[l.herramientaId]||[]).push(l);}
     for(const [tid,arr] of Object.entries(porTool)){const t=T(tid);if(!t)continue;const k=arr.length,conU=unidadesDe(t).length>0;
       const mms=arr.map((l,j)=>({id:'m'+(now+j).toString(36),fecha:iso(now),motivo:'Daño o faltante al devolver'+(nota?': '+nota:''),unidad:'',ref:l.unidadBien||l.unidadSerie||'',por:S.name||'',estado:'abierta'}));
       await S.db.doc('herramientas/'+t.id).update({...(conU?{fuera:(t.fuera||0)+k,fueraExtra:(t.fueraExtra||0)+k}:{fuera:(t.fuera||0)+k}),mantenciones:[...(t.mantenciones||[]),...mms]});}
@@ -2541,7 +2690,7 @@ const actions={
     const sanc=late&&document.getElementById('f-sanc')&&document.getElementById('f-sanc').checked;
     const nota=val('f-nota'),now=Date.now();
     const prevL=[{id,nota:l.nota}],prevT=t?[{id:t.id,fuera:t.fuera,fueraExtra:t.fueraExtra,mantenciones:t.mantenciones}]:[];
-    await S.db.doc('prestamos/'+id).update({estado:'devuelto',devueltoEn:iso(now),condicion:dano?'dano':'ok',nota:nota||null,...yo('devuelto')});
+    await S.db.doc('prestamos/'+id).update({estado:'devuelto',devueltoEn:iso(now),condicion:dano?'dano':'ok',nota:nota||null,...yo('devuelto'),...(dano?{}:revCampos())});
     if(dano&&t){const conU=unidadesDe(t).length>0;const mm={id:'m'+now.toString(36),fecha:iso(now),motivo:'Daño o faltante al devolver'+(nota?': '+nota:''),unidad:'',ref:l.unidadBien||l.unidadSerie||'',por:S.name||'',estado:'abierta'};await S.db.doc('herramientas/'+t.id).update({...(conU?{fuera:(t.fuera||0)+1,fueraExtra:(t.fueraExtra||0)+1}:{fuera:(t.fuera||0)+1}),mantenciones:[...(t.mantenciones||[]),mm]});}
     const vez=atrasosPrevios(l)+1,cs=calcSancion(vez-1,l,now),dh=cs.total;
     if(sanc&&dh)await col('sanciones').add({...yo('aplicada'),estudianteId:l.estudianteId||null,estudianteTexto:l.estudianteTexto||null,motivo:(vez>1?vez+'.º atraso: ':'')+'Atraso de '+cs.dA+(cs.dA===1?' día':' días')+' en la devolución de '+(t?t.nombre:'una herramienta')+' ('+dh+' días hábiles).',diasAtraso:cs.dA,creado:iso(now),hasta:iso(sumarHabiles(now,dh)),activa:true,prestamoId:id,atraso:true,vez,diasHabiles:dh,...(nota?{obs:nota,obsPor:S.name||'',obsEn:iso(now)}:{})});
@@ -3223,7 +3372,7 @@ document.addEventListener('submit',async e=>{
     }
     if(k==='ajustes-reglas'){
       const n=(id,d,mn,mx)=>{const x=parseInt(val(id),10);return Math.min(mx,Math.max(mn,isNaN(x)?d:x));};
-      await S.db.doc('ajustes/general').set({...S.cfg,maxPorEstudiante:n('a-max',3,1,20),minutosRetiro:n('a-ret',15,1,240),san1:n('a-san1',5,1,200),san2:n('a-san2',20,1,200),san3:n('a-san3',40,1,200),sanExtra:n('a-sanx',1,0,30),sanTope:n('a-sant',10,0,200),sanTol:n('a-sanl',15,0,240)});
+      await S.db.doc('ajustes/general').set({...S.cfg,maxPorEstudiante:n('a-max',3,1,20),minutosRetiro:n('a-ret',15,1,240),san1:n('a-san1',5,1,200),san2:n('a-san2',20,1,200),san3:n('a-san3',40,1,200),sanExtra:n('a-sanx',1,0,30),sanTope:n('a-sant',10,0,200),sanTol:n('a-sanl',15,0,240),prorroga:!!(document.getElementById('a-prorr')||{}).checked,revisarDev:!!(document.getElementById('a-revd')||{}).checked});
       toast('Condiciones guardadas.');
     }
     if(k==='ajustes-horario'){
@@ -3266,6 +3415,8 @@ async function boot(){
     render();},fail);
   db.collection('sanciones').onSnapshot(s=>{S.sanc=s.docs.map(d=>({id:d.id,...d.data()}));render();},fail);
   if(S.isStaff)db.collection('usuarios').onSnapshot(s=>{S.users=s.docs.map(d=>({id:d.id,...d.data()}));render();},fail);
+  if(S.isStaff)try{db.collection('aceptaciones').onSnapshot(s=>{S.acepts=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));},()=>{});}catch(e){}
+  else if(S.uid)try{db.doc('aceptaciones/'+S.uid).onSnapshot(s=>{S.acept=s.exists?s.data():null;S.aceptCargada=true;render();},()=>{S.aceptCargada=true;render();});}catch(e){S.aceptCargada=true;}
   db.doc('ajustes/general').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};S.loaded.cfg=true;render();},fail);
   render();
   setInterval(()=>{if(!$('#sheet').firstChild)render();},60000);

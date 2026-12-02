@@ -62,6 +62,12 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    // Aceptación del reglamento y datos de contacto que el estudiante confirma al primer ingreso
+    match /aceptaciones/{uid} {
+      allow read: if dentro() && (request.auth.uid == uid || equipo());
+      allow write: if dentro() && request.auth.uid == uid;
+    }
+
     match /prestamos/{id} {
       allow read: if dentro();
       // El estudiante solo puede crear reservas a su nombre
@@ -73,7 +79,13 @@ service cloud.firestore {
         && request.resource.data.estudianteId == request.auth.uid
         && request.resource.data.herramientaId == resource.data.herramientaId
         && resource.data.estado in ['reservado', 'cancelado']
-        && request.resource.data.estado in ['reservado', 'cancelado']);
+        && request.resource.data.estado in ['reservado', 'cancelado'])
+        // o pedir más plazo una sola vez para un préstamo que tiene en su poder
+        || (dentro() && esMio()
+        && resource.data.estado == 'entregado'
+        && !('prorroga' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['venceEn', 'prorroga', 'venceOriginal', 'aviso60', 'aviso30', 'aviso15']));
       allow delete: if equipo();
     }
   }

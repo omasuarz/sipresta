@@ -162,7 +162,8 @@ function registrarPush(u){
   });
 }
 function avisoPush(html,acciones){
-  var d=document.createElement('div');d.className='push-aviso';d.setAttribute('role','dialog');d.setAttribute('aria-label','Avisos en este teléfono');
+  var d=document.createElement('div');d.style.display='none';
+  (function mostrar(){if(document.querySelector('#sheet .overlay'))return setTimeout(mostrar,2000);d.style.display='';})();d.className='push-aviso';d.setAttribute('role','dialog');d.setAttribute('aria-label','Avisos en este teléfono');
   d.innerHTML=html+'<div class="push-acc">'+acciones+'</div>';document.body.appendChild(d);return d;
 }
 function iniciarPush(u){
